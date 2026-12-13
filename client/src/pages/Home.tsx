@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { normalizeDigits, splitNumbers } from "@/lib/number-splitter";
 import { Copy, Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,27 +14,17 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [copied, setCopied] = useState<number | null>(null);
 
-  // تقسيم الأرقام إلى ثلاث مجموعات (5، 5، 4)
-  const splitNumbers = (numbers: string) => {
-    const cleaned = numbers.replace(/\D/g, ""); // إزالة أي أحرف غير رقمية
-    if (cleaned.length !== 14) return null;
-    
-    return [
-      cleaned.slice(0, 5),
-      cleaned.slice(5, 10),
-      cleaned.slice(10, 14),
-    ];
-  };
-
   const parts = input.length > 0 ? splitNumbers(input) : null;
 
-  const handleCopy = (text: string, index: number) => {
-    navigator.clipboard.writeText(text);
-    setCopied(index);
-    toast.success("تم النسخ بنجاح!", {
-      duration: 2000,
-    });
-    setTimeout(() => setCopied(null), 2000);
+  const handleCopy = async (text: string, index: number) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(index);
+      toast.success("تم النسخ بنجاح!", { duration: 2000 });
+      setTimeout(() => setCopied(current => current === index ? null : current), 2000);
+    } catch {
+      toast.error("تعذر النسخ. يرجى نسخ الرقم يدويًا.");
+    }
   };
 
   return (
@@ -59,11 +49,13 @@ export default function Home() {
             onChange={(e) => setInput(e.target.value)}
             placeholder="مثال: 73636362910373"
             className="w-full px-4 py-3 border-2 border-slate-200 rounded-lg focus:border-blue-500 focus:outline-none transition-colors font-mono text-lg tracking-wider"
-            maxLength={20}
+            dir="ltr"
+            autoComplete="off"
+            spellCheck={false}
           />
           {input.length > 0 && (
             <p className="text-xs text-slate-500 mt-2">
-              {input.replace(/\D/g, "").length} / 14 رقم
+              {normalizeDigits(input).length} / 14 رقم
             </p>
           )}
         </div>
@@ -74,6 +66,8 @@ export default function Home() {
             {parts.map((part, index) => (
               <button
                 key={index}
+                type="button"
+                aria-label={`نسخ المجموعة ${index + 1}: ${part}`}
                 onClick={() => handleCopy(part, index)}
                 className={`w-full p-4 rounded-lg font-mono text-lg font-semibold transition-all duration-200 flex items-center justify-between group ${
                   copied === index
